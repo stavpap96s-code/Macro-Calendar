@@ -1,7 +1,7 @@
 # Rebuilds Tidewire (which also downloads this week's economic calendar) and publishes it on GitHub Pages.
 # Runs on its own every Sunday evening and Monday morning (UTC), on every change you upload, and on demand
 # from the Actions tab ("Run workflow"). Free for public repositories.
-name: Refresh calendar and publish
+name: Refresh-calendar-and-publish
 
 on:
   schedule:
