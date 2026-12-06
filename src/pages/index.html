@@ -1,0 +1,50 @@
+{{HEAD:Tidewire — Economic calendar}}
+<body data-page="calendar">
+{{TOASTER}}
+{{HEADER}}
+<main class="term cal-page" id="term">
+  <section class="intro">
+    <p class="kicker" data-date></p>
+    <h1>This week's economic calendar</h1>
+    <p class="t-brief" data-brief>Loading the calendar…</p>
+  </section>
+
+  <div class="days" data-days role="tablist" aria-label="Days"></div>
+
+  <div class="filters">
+    <div class="f-group"><span class="f-l">Impact</span><div class="chips" data-imp></div></div>
+    <div class="f-group"><span class="f-l">Currency</span><div class="chips chips-sm" data-ccy></div></div>
+    <div class="f-group f-row">
+      <div class="t-search">{{icon:search:14}}<input type="search" placeholder="Search releases (CPI, payrolls, Lagarde…)" data-q></div>
+      <label class="t-chk"><input type="checkbox" data-hidepast> Hide past releases</label>
+      <label class="t-chk"><input type="checkbox" data-cal-alert> Notify me 10 min before high-impact releases</label>
+      <button class="t-link" type="button" data-ics-all>{{icon:calendar:14}}Add upcoming filtered releases to my calendar</button>
+    </div>
+  </div>
+
+  <div class="cal-layout">
+    <section class="panel t-cal">
+      <div class="panel-h"><h2 data-list-title>All week</h2><span class="mono dim" data-cal-src></span></div>
+      <div class="cal" data-cal><p class="t-empty">Loading the calendar…</p></div>
+    </section>
+    <aside class="panel detail" data-detail>
+      <div class="panel-h"><h2>Release details</h2></div>
+      <div class="detail-body" data-detail-body><p class="t-empty">Select a release to see what it measures, why it matters and how markets usually react to a beat or a miss.</p></div>
+    </aside>
+  </div>
+
+  <section class="notes">
+    <h2>Reading the calendar</h2>
+    <div class="notes-grid">
+      <div><b>Impact</b><p>Red releases regularly move currencies, bonds and indices; orange ones can; yellow ones rarely do. Holidays mean thinner markets.</p></div>
+      <div><b>Forecast vs previous</b><p>Markets react to the gap between the actual figure and the forecast, not to the level. The forecast compared with the previous value tells you what is already expected.</p></div>
+      <div><b>Times</b><p>All times are shown in your own time zone. The countdown marks the next release still to come.</p></div>
+      <div><b>Data</b><p>From a free public weekly calendar feed, saved when the site is built — rebuild to refresh it. No actual figures are included yet. Information only, not investment advice.</p></div>
+    </div>
+  </section>
+</main>
+{{FOOTER}}
+<script src="/assets/site.js"></script>
+<script src="/assets/calendar.js"></script>
+</body>
+</html>

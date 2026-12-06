@@ -1,0 +1,13 @@
+{
+  "name": "Tidewire — Macro calendar & news",
+  "short_name": "Tidewire",
+  "description": "Personal economic calendar and macro news wire, with the context behind every release and headline.",
+  "start_url": "__BASE__",
+  "scope": "__BASE__",
+  "display": "standalone",
+  "background_color": "#F5F2EA",
+  "theme_color": "#F5F2EA",
+  "icons": [
+    { "src": "__BASE__assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,52 @@
+{{HEAD:Tidewire — News wire}}
+<body data-page="wire">
+{{TOASTER}}
+{{HEADER}}
+<main class="term wire-page" id="term" data-view="news">
+  <section class="intro">
+    <p class="kicker" data-date></p>
+    <h1>Macro news wire</h1>
+    <p class="t-brief" data-brief>Reading the latest headlines…</p>
+    <div class="t-status" data-status>
+      <span data-st="news"><i></i>News: loading</span>
+      <span data-st="cal"><i></i>Calendar: loading</span>
+    </div>
+  </section>
+
+  <section class="panel t-news wire-panel" id="news">
+    <div class="panel-h"><h2>Latest headlines</h2><span class="live"><i></i>updates every 5 min</span></div>
+    <div class="tc-tools">
+      <div class="t-search">{{icon:search:14}}<input type="search" placeholder="Filter headlines (Fed, CPI, oil, yen…)" data-q></div>
+      <div class="chips" data-topics></div>
+      <div class="tc-row2">
+        <select class="t-sel" data-region aria-label="Region"><option value="">All regions</option></select>
+        <label class="t-chk"><input type="checkbox" data-hionly> High impact only</label>
+        <label class="t-chk"><input type="checkbox" data-sigonly> With a market read</label>
+        <button class="t-link" type="button" data-watch-open>{{icon:bell:14}}Keyword watch <b data-watch-count></b></button>
+        <button class="t-link" type="button" data-refresh>{{icon:refresh:14}}Refresh now</button>
+      </div>
+      <div class="watch" data-watch hidden>
+        <p>Headlines with these words are highlighted, and new ones trigger a notification while the page is open.</p>
+        <div class="watch-row"><input class="t-in" placeholder="Add a word, e.g. tariffs" data-watch-in><button class="t-btn" type="button" data-watch-add>Add</button></div>
+        <div class="chips" data-watch-list></div>
+      </div>
+    </div>
+    <ul class="wire" data-wire><li class="t-empty">Loading headlines…</li></ul>
+    <button class="t-more" type="button" data-more hidden>Show more headlines</button>
+  </section>
+
+  <section class="notes">
+    <h2>How the context is built</h2>
+    <div class="notes-grid">
+      <div><b>Source</b><p>Headlines every 5 minutes from the free GDELT news index, filtered to macro topics. GDELT provides the headline and link only, so the reading is headline-based — open the article for the full story.</p></div>
+      <div><b>Context</b><p>Each headline is classified by topic, region and signal, then explained: the transmission channel, the usual reaction per market, a surprise check, figures quoted, related coverage and upcoming calendar releases that could confirm it.</p></div>
+      <div><b>When GDELT is busy</b><p>GDELT limits how often one computer may ask. When it refuses, Tidewire switches automatically to public feeds from CNBC Economy, the Federal Reserve, the ECB, the Bank of England, US labour statistics and FXStreet (read through the free rss2json service), and retries GDELT later.</p></div>
+      <div><b>Limits</b><p>Rule-based reads with no paid AI and no price data. They describe usual market mechanisms, not predictions. Information only, not investment advice.</p></div>
+    </div>
+  </section>
+</main>
+{{FOOTER}}
+<script src="/assets/site.js"></script>
+<script src="/assets/wire.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "name": "lodestar-macro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lodestar — macro news and events terminal (static site).",
+  "scripts": {
+    "build": "python build.py"
+  }
+}
