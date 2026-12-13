@@ -8,90 +8,98 @@
   };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   function ago(t) { var m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + 'm ago'; var h = Math.floor(m / 60); if (h < 24) return h + 'h ago'; return Math.floor(h / 24) + 'd ago'; }
-  function has(t, list) { for (var i = 0; i < list.length; i++) if (t.indexOf(list[i]) >= 0) return true; return false; }
+  // Whole-word keyword match: 'oil' must not match 'soil', 'tops' must not match 'stops', 'euro' must not match 'Europe'.
+  // Plural and common verb endings are allowed (jobs, tariffs, escalation). A keyword with a trailing space ends a word.
+  function kwMatch(t, k) {
+    var core = k.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    var tail = /\s$/.test(k) ? '(?![a-z])' : '(?:s|es|ed|d|ing|ion|ions|ies|ation)?(?![a-z])';
+    return new RegExp('(?:^|[^a-z])' + core + tail).test(t);
+  }
+  function has(t, list) { for (var i = 0; i < list.length; i++) if (kwMatch(t, list[i])) return true; return false; }
 
   // ===================== CLASSIFICATION RULES =====================
   var TOPICS = [
     { id: 'cb', name: 'Central banks', kw: ['federal reserve', 'the fed', 'fed ', "fed's", 'fomc', 'powell', 'ecb', 'lagarde', 'bank of england', 'boe', 'bank of japan', 'boj', 'ueda', 'pboc', 'rba', 'snb', 'bank of canada', 'rate cut', 'rate hike', 'interest rate', 'monetary policy', 'central bank', 'basis point', 'policymaker'],
-      ctx: 'Central banks set short-term rates; markets price the expected path through rate futures and 2-year yields. What moves prices is the gap between what is said and what is already priced — guidance on the next two or three meetings usually matters more than today\'s decision.' },
+      ctx: 'Central banks set short-term policy rates. Markets price the expected path through futures and two-year yields, so the surprise is usually the change in expected future policy rather than the decision itself. Guidance on the next few meetings often matters more.' },
     { id: 'infl', name: 'Inflation', kw: ['inflation', 'cpi', 'consumer price', 'pce', 'ppi', 'producer price', 'price pressure', 'deflation', 'core prices', 'cost of living'],
-      ctx: 'Inflation drives the rate path. Core measures (excluding food and energy) and month-on-month changes matter most; services inflation is the stickiest and the one policymakers watch closely. A 0.1-point miss on core is often enough to reprice the next decisions.' },
+      ctx: 'Inflation shapes the expected rate path. Core measures (excluding food and energy) and monthly changes tend to move expectations most, and services inflation is often the stickiest part. Small core surprises can shift rate expectations, but the size of the reaction depends on what was already priced in.' },
     { id: 'jobs', name: 'Jobs', kw: ['payroll', 'nfp', 'jobless', 'unemployment', 'jobs report', 'labor market', 'labour market', 'hiring', 'layoff', 'wages', 'employment', 'job cuts', 'job growth'],
-      ctx: 'Labour data feeds both growth and inflation (through wages). A tight labour market keeps wage pressure and rates higher; rising unemployment is the classic trigger for faster rate cuts. Revisions to prior months can matter as much as the headline.' },
+      ctx: 'Labour data feeds growth and inflation expectations. A tight labour market can keep wage pressure and rates higher, while rising unemployment is often read as a reason rate cuts could come sooner. Revisions to earlier months can matter as much as the headline.' },
     { id: 'growth', name: 'Growth', kw: ['gdp', 'recession', 'pmi', 'retail sales', 'manufacturing', 'economic growth', 'slowdown', 'consumer confidence', 'industrial production', 'housing', 'economy'],
-      ctx: 'Activity data shapes recession odds and earnings expectations. Business surveys (PMIs) lead, GDP lags and is revised; a reading crossing 50 on a PMI or a negative GDP quarter changes the narrative more than small beats or misses.' },
+      ctx: 'Activity data shapes expectations for growth and earnings. PMIs are timely, and a reading above or below 50 signals expansion or contraction. GDP comes with a lag and is often revised, so a sustained trend usually matters more than a single quarter.' },
     { id: 'energy', name: 'Energy', kw: ['opec', 'oil', 'crude', 'brent', 'wti', 'natural gas', 'lng', 'gasoline', 'energy price', 'refiner'],
-      ctx: 'Energy prices pass into headline inflation within one to three months and shift the terms of trade: producers (CAD, NOK, Gulf states) gain, importers (Europe, Japan, India) lose. Physical disruptions matter more than statements of intent.' },
+      ctx: 'Energy prices feed into headline inflation over the following months and shift income between exporters and importers. Exporters such as Canada, Norway and the Gulf states tend to benefit from higher prices, while importers such as much of Europe, Japan and India tend to lose. Physical supply changes usually matter more than statements of intent.' },
     { id: 'geo', name: 'Trade & geopolitics', kw: ['tariff', 'trade war', 'sanction', ' war', 'missile', 'attack', 'conflict', 'ceasefire', 'election', 'geopolitic', 'strait', 'military', 'invasion', 'trade deal', 'export control', 'shutdown'],
-      ctx: 'Geopolitical and trade shocks work through three channels: risk appetite (flows into gold, the yen, the Swiss franc and government bonds), supply chains (costs and margins) and commodity supply. First moves often fade unless supply is actually disrupted or policy changes.' },
+      ctx: 'Geopolitical and trade shocks often work through risk appetite (safe-haven flows into gold, the yen, the Swiss franc and government bonds), supply chains (costs and margins) and commodity supply. Moves on headlines often fade unless supply is actually disrupted or policy changes.' },
     { id: 'crypto', name: 'Crypto', kw: ['bitcoin', 'crypto', 'ethereum', 'stablecoin', 'btc'],
-      ctx: 'Crypto trades as a high-beta risk asset: sensitive to global liquidity, fund flows (ETFs) and regulation. It tends to move with tech stocks when rates expectations shift.' },
+      ctx: 'Crypto is often treated as a high-beta risk asset, sensitive to global liquidity, fund flows (such as ETFs) and regulation. Its link to technology stocks has varied over time.' },
     { id: 'mkts', name: 'Markets', kw: ['stocks', 'wall street', 's&p', 'nasdaq', 'dow ', 'treasury', 'bond yield', 'yields', 'dollar', 'gold', 'yen', 'euro', 'sterling', 'equities'],
-      ctx: 'This headline describes price action rather than a new driver. Look for the underlying cause (data, central bank, geopolitics) in related coverage before reading anything into the move.' }
+      ctx: 'This headline mostly describes price action rather than a new driver. Look for the underlying cause (data, central bank, geopolitics) in related coverage before drawing conclusions from the move.' }
   ];
   var TOPIC = {}; TOPICS.forEach(function (t) { TOPIC[t.id] = t; });
   var REGIONS = [
-    { id: 'US', name: 'United States', ccy: 'USD', kw: ['fed', 'powell', 'u.s.', ' us ', 'american', 'wall street', 'treasury', 'dollar', 'washington', 'white house', 'trump', 'fomc', 'nfp', 'payroll', 'america'],
-      ctx: 'The Federal Reserve sets US policy. The dollar is the world\'s funding currency, so US surprises move every USD pair, gold and global equities.' },
+    { id: 'US', name: 'United States', ccy: 'USD', kw: ['fed', 'federal reserve', 'powell', 'u.s.', ' us ', 'american', 'wall street', 'treasury', 'dollar', 'washington', 'white house', 'trump', 'fomc', 'nfp', 'payroll', 'america'],
+      ctx: 'The Federal Reserve sets US policy. The dollar is widely used for global funding and trade, so US developments often move dollar pairs, gold and global equities.' },
     { id: 'EU', name: 'Eurozone', ccy: 'EUR', kw: ['ecb', 'eurozone', 'euro zone', 'euro area', 'germany', 'german', 'france', 'french', 'italy', 'lagarde', 'european', 'brussels', ' eu '],
-      ctx: 'The ECB sets policy for the euro area; news here moves EUR/USD and German Bund yields first, and Italian spreads when stress rises.' },
+      ctx: 'The ECB sets policy for the euro area. Euro-area news tends to move EUR/USD and German government bond yields first, and Italian spreads when financial stress rises.' },
     { id: 'UK', name: 'United Kingdom', ccy: 'GBP', kw: ['bank of england', 'boe', 'britain', 'british', ' uk ', 'u.k.', 'sterling', 'pound', 'london', 'reeves'],
-      ctx: 'The Bank of England sets UK rates; sterling and gilts react, and fiscal news can move gilts sharply.' },
+      ctx: 'The Bank of England sets UK rates. Sterling and gilts react to policy and fiscal news, and gilts can move sharply on fiscal surprises.' },
     { id: 'JP', name: 'Japan', ccy: 'JPY', kw: ['japan', 'boj', 'bank of japan', 'yen', 'tokyo', 'ueda', 'nikkei'],
-      ctx: 'The Bank of Japan keeps rates near the lowest in the world; the yen is a funding and safe-haven currency, so BoJ tightening can trigger wider unwinds of carry trades.' },
+      ctx: 'The Bank of Japan has kept policy rates low relative to other major central banks. The yen is often used as a funding and safe-haven currency, so BoJ policy changes can trigger unwinds of carry trades.' },
     { id: 'CN', name: 'China', ccy: 'CNY', kw: ['china', 'chinese', 'beijing', 'yuan', 'pboc', 'xi '],
-      ctx: 'China\'s demand drives commodities (oil, copper, iron ore) and the Australian dollar; stimulus announcements usually matter more than individual data prints.' },
+      ctx: 'Demand in China is a major driver of commodities such as oil, copper and iron ore, and of the Australian dollar. Stimulus announcements often matter more to markets than any single data release.' },
     { id: 'CA', name: 'Canada', ccy: 'CAD', kw: ['canada', 'canadian', 'bank of canada', 'loonie', 'ottawa'],
-      ctx: 'The Bank of Canada sets rates; the Canadian dollar also tracks oil prices and US trade policy.' },
+      ctx: 'The Bank of Canada sets rates. The Canadian dollar also tends to track oil prices and is sensitive to US trade policy.' },
     { id: 'AU', name: 'Australia', ccy: 'AUD', kw: ['australia', 'australian', 'rba', 'aussie'],
-      ctx: 'The RBA sets rates; the Australian dollar is a proxy for China demand and global risk appetite.' },
-    { id: 'ME', name: 'Middle East', ccy: '', kw: ['opec', 'saudi', 'iran', 'israel', 'gulf', 'hormuz', 'gaza', 'yemen', 'houthi', 'qatar', 'uae'],
-      ctx: 'Key oil-producing region and shipping routes (Strait of Hormuz, Red Sea): watch Brent, shipping costs and safe-haven flows.' },
-    { id: 'RU', name: 'Russia / Ukraine', ccy: '', kw: ['russia', 'ukrain', 'kremlin', 'moscow', 'kyiv', 'putin'],
-      ctx: 'Matters mostly through energy (gas to Europe), grains and sanctions; European assets are the most exposed.' }
+      ctx: 'The RBA sets rates. The Australian dollar is often used as a proxy for China demand and global risk appetite.' },
+    { id: 'ME', name: 'Middle East', ccy: '', kw: ['opec', 'saudi', 'iran', 'iranian', 'israel', 'israeli', 'gulf', 'hormuz', 'gaza', 'yemen', 'houthi', 'qatar', 'uae'],
+      ctx: 'A key oil-producing region and shipping hub (Strait of Hormuz, Red Sea routes). Developments here often move Brent crude, shipping costs and safe-haven flows.' },
+    { id: 'RU', name: 'Russia / Ukraine', ccy: '', kw: ['russia', 'russian', 'ukrain', 'ukraine', 'ukrainian', 'kremlin', 'moscow', 'kyiv', 'putin'],
+      ctx: 'Mainly relevant through energy (gas supplies to Europe), grain markets and sanctions. European assets are typically the most exposed.' }
   ];
   var REGION = {}; REGIONS.forEach(function (r) { REGION[r.id] = r; });
   var ANAME = { SP500: 'US stocks', NASDAQ: 'Nasdaq', GOLD: 'Gold', OIL: 'Oil', NATGAS: 'Nat gas', EURUSD: 'EUR/USD', USDJPY: 'USD/JPY', USDCAD: 'USD/CAD', BTC: 'Bitcoin', YIELDS: 'Bond yields' };
   // when a region's currency strengthens, these pairs move this way
   var CCY_UP = { US: { EURUSD: -1, USDJPY: 1, USDCAD: 1 }, EU: { EURUSD: 1 }, JP: { USDJPY: -1 }, CA: { USDCAD: -1 } };
 
+  // Weights are rough directional guides for learning how markets are usually read; they are not estimates or forecasts.
   var SIGNALS = [
-    { id: 'hawk', label: 'Hawkish', kw: ['rate hike', 'raises rates', 'raise rates', 'hike rates', 'hawkish', 'higher for longer', 'tightening', 'fewer cuts', 'no rush to cut', 'pushes back', 'sticky inflation', 'hotter-than-expected', 'hotter than expected', 'inflation rises', 'inflation rose', 'inflation accelerat', 'inflation jumps', 'inflation climbs', 'prices rise', 'prices rose', 'above expectations', 'rate rise'],
+    { id: 'hawk', label: 'Hawkish', kw: ['rate hike', 'raises rates', 'raise rates', 'hike rates', 'hawkish', 'higher for longer', 'tightening', 'fewer cuts', 'no rush to cut', 'pushes back', 'sticky inflation', 'hotter-than-expected', 'hotter than expected', 'inflation rises', 'inflation rose', 'inflation accelerat', 'inflation jumps', 'inflation climbs', 'above expectations', 'rate rise'],
       ccy: 1, fx: { YIELDS: 0.8, SP500: -0.6, NASDAQ: -0.9, GOLD: -0.7, BTC: -0.5 },
-      what: 'The headline points to interest rates staying higher, or rising, compared with what markets expected.',
-      why: { YIELDS: 'Rate expectations reprice higher; 2-year yields lead.', CCY: 'Higher expected rates attract capital into the currency.', GOLD: 'Higher real yields raise the cost of holding an asset that pays no interest.', SP500: 'A higher discount rate weighs on valuations.', NASDAQ: 'Long-duration growth stocks are the most rate-sensitive.', BTC: 'Tighter liquidity hits speculative assets first.' } },
-    { id: 'dove', label: 'Dovish', kw: ['rate cut', 'cuts rates', 'cut rates', 'dovish', 'easing', 'lower rates', 'inflation cools', 'inflation cooled', 'cooler-than-expected', 'cooler than expected', 'softer inflation', 'inflation eases', 'inflation eased', 'inflation slows', 'inflation falls', 'inflation fell', 'disinflation', 'below expectations', 'rate reduction', 'more cuts'],
+      what: 'The headline suggests interest rates may stay higher for longer, or rise, compared with what markets expected.',
+      why: { YIELDS: 'Expected policy rates may move up, which tends to lift short-term yields, two-year yields most directly.', CCY: 'Higher expected rates can attract capital into the currency.', GOLD: 'Higher real yields raise the opportunity cost of holding gold, which pays no interest.', SP500: 'A higher discount rate can lower the present value of future earnings.', NASDAQ: 'Long-duration growth stocks are usually the most sensitive to discount rates.', BTC: 'Tighter liquidity can weigh on speculative assets.' } },
+    { id: 'dove', label: 'Dovish', kw: ['rate cut', 'cuts rates', 'cut rates', 'dovish', 'policy easing', 'monetary easing', 'lower rates', 'inflation cools', 'inflation cooled', 'cooler-than-expected', 'cooler than expected', 'softer inflation', 'inflation eases', 'inflation eased', 'inflation slows', 'inflation falls', 'inflation fell', 'disinflation', 'below expectations', 'rate reduction', 'more cuts'],
       ccy: -1, fx: { YIELDS: -0.8, SP500: 0.6, NASDAQ: 0.9, GOLD: 0.7, BTC: 0.5 },
-      what: 'The headline points to lower interest rates ahead, or cooling inflation that makes cuts more likely.',
-      why: { YIELDS: 'Rate-cut expectations pull short-term yields lower.', CCY: 'Lower expected rates reduce the currency\'s yield appeal.', GOLD: 'Lower real yields make gold cheaper to hold.', SP500: 'A lower discount rate supports valuations.', NASDAQ: 'Rate-sensitive growth stocks benefit most.', BTC: 'Easier liquidity supports speculative assets.' } },
+      what: 'The headline suggests lower interest rates ahead, or cooling inflation that makes cuts more likely.',
+      why: { YIELDS: 'Expected policy rates may move down, which tends to pull short-term yields lower.', CCY: 'Lower expected rates can reduce the yield appeal of the currency.', GOLD: 'Lower real yields make gold cheaper to hold.', SP500: 'A lower discount rate can support valuations.', NASDAQ: 'Rate-sensitive growth stocks often benefit most.', BTC: 'Easier liquidity can support speculative assets.' } },
     { id: 'strong', label: 'Strong data', kw: ['beats', 'beat expectations', 'better-than-expected', 'better than expected', 'stronger-than-expected', 'stronger than expected', 'surges', 'surged', 'jumps', 'robust', 'strong jobs', 'solid growth', 'expands', 'expanded', 'rebound', 'accelerates', 'upbeat', 'resilient', 'tops'],
       needTopic: ['jobs', 'growth', 'infl'], ccy: 0.7, fx: { YIELDS: 0.4, SP500: 0.4, NASDAQ: 0.3, GOLD: -0.3, OIL: 0.3 },
-      what: 'The economy is doing better than forecast.',
-      why: { YIELDS: 'Growth and rate expectations move up.', CCY: 'Stronger growth supports the currency and pushes rate cuts further out.', SP500: 'Better growth supports earnings.', NASDAQ: 'Earnings support, partly offset by higher yields.', GOLD: 'Fewer cuts expected keeps real yields firm.', OIL: 'Stronger activity implies firmer demand.' } },
+      what: 'The economy may be doing better than forecast.',
+      why: { YIELDS: 'Growth and rate expectations may move up.', CCY: 'Stronger growth can support the currency and push rate cuts further out.', SP500: 'Better growth can support earnings.', NASDAQ: 'Earnings support, partly offset by higher yields.', GOLD: 'Fewer expected cuts can keep real yields firm.', OIL: 'Stronger activity can imply firmer demand.' } },
     { id: 'weak', label: 'Weak data', kw: ['misses', 'missed expectations', 'worse-than-expected', 'worse than expected', 'weaker-than-expected', 'weaker than expected', 'contraction', 'contracts', 'shrinks', 'shrank', 'slumps', 'slump', 'recession', 'layoff', 'job cuts', 'slowdown', 'weak demand', 'downturn', 'stalls', 'plunge'],
       ccy: -0.7, fx: { YIELDS: -0.5, SP500: -0.6, NASDAQ: -0.6, GOLD: 0.6, OIL: -0.4, BTC: -0.3 },
-      what: 'The economy is doing worse than forecast, or a slowdown is spreading.',
-      why: { YIELDS: 'Rate-cut expectations pull yields lower.', CCY: 'Cuts get priced in sooner, so the currency loses yield appeal.', SP500: 'Earnings and growth outlook get downgraded.', NASDAQ: 'Risk appetite fades.', GOLD: 'Lower yields plus safe-haven demand.', OIL: 'Weaker demand outlook.', BTC: 'Risk appetite fades.' } },
+      what: 'The economy may be doing worse than forecast, or a slowdown may be spreading.',
+      why: { YIELDS: 'Rate-cut expectations may pull yields lower.', CCY: 'Cuts may get priced in sooner, reducing the yield appeal of the currency.', SP500: 'Earnings and growth outlooks may be downgraded.', NASDAQ: 'Risk appetite may fade.', GOLD: 'Lower yields and safe-haven demand can support gold.', OIL: 'Weaker demand outlook.', BTC: 'Risk appetite may fade.' } },
     { id: 'supcut', label: 'Supply squeeze', kw: ['output cut', 'production cut', 'supply cut', 'extends cuts', 'extend cuts', 'supply disruption', 'pipeline attack', 'refinery outage', 'oil sanctions', 'hormuz', 'cuts output', 'inventories fall', 'stockpiles fall', 'draw in'],
       needTopic: ['energy', 'geo'], ccy: 0, fx: { OIL: 1, NATGAS: 0.4, USDCAD: -0.5, SP500: -0.2 },
-      what: 'Less oil or gas reaching the market.',
-      why: { OIL: 'Fewer barrels available pushes prices up.', NATGAS: 'The energy complex moves together on supply risk.', USDCAD: 'The Canadian dollar tracks oil, so USD/CAD tends to fall.', SP500: 'Higher input costs and renewed inflation risk.' } },
+      what: 'Less oil or gas may reach the market.',
+      why: { OIL: 'Fewer barrels available can push prices up.', NATGAS: 'The energy complex often moves together on supply risk.', USDCAD: 'The Canadian dollar often tracks oil, so USD/CAD tends to fall as oil rises.', SP500: 'Higher input costs can revive inflation worries.' } },
     { id: 'supup', label: 'More supply', kw: ['raise output', 'boost output', 'output hike', 'increase output', 'oversupply', 'glut', 'inventories rise', 'stockpiles rise', 'build in', 'surplus'],
       needTopic: ['energy'], ccy: 0, fx: { OIL: -1, NATGAS: -0.3, USDCAD: 0.4 },
-      what: 'More oil or gas reaching the market.',
-      why: { OIL: 'Extra supply caps prices.', NATGAS: 'The energy complex softens with it.', USDCAD: 'Weaker oil weighs on the Canadian dollar.' } },
+      what: 'More oil or gas may reach the market.',
+      why: { OIL: 'Extra supply can cap prices.', NATGAS: 'Gas prices may soften in sympathy.', USDCAD: 'Weaker oil can weigh on the Canadian dollar.' } },
     { id: 'riskoff', label: 'Risk-off', kw: [' war', 'missile', 'attack', 'escalat', 'conflict', 'invasion', 'tension', 'crisis', 'default', 'bank failure', 'sell-off', 'selloff', 'turmoil', 'airstrike', 'strikes on', 'threat'],
       ccy: 0, fx: { GOLD: 0.8, YIELDS: -0.4, SP500: -0.6, NASDAQ: -0.6, USDJPY: -0.5, BTC: -0.4, OIL: 0.3 },
-      what: 'Rising tension or financial stress.',
-      why: { GOLD: 'The classic safe haven.', YIELDS: 'Flight to safety into government bonds.', SP500: 'Investors cut risk exposure.', NASDAQ: 'High-valuation stocks are sold first.', USDJPY: 'The yen is a safe-haven currency, so USD/JPY tends to fall.', BTC: 'Trades as a high-beta risk asset.', OIL: 'Risk premium if supply routes are involved.' } },
+      what: 'Rising geopolitical tension or financial stress.',
+      why: { GOLD: 'Gold is often bought as a safe haven.', YIELDS: 'Money often flows into government bonds in a flight to safety.', SP500: 'Investors often cut risk exposure.', NASDAQ: 'High-valuation stocks are often sold first.', USDJPY: 'The yen is a safe-haven currency, so USD/JPY tends to fall in stress.', BTC: 'Trades as a high-beta risk asset.', OIL: 'A risk premium can appear if supply routes are involved.' } },
     { id: 'riskon', label: 'Risk-on', kw: ['ceasefire', 'peace deal', 'trade deal', 'truce', 'de-escalat', 'rally', 'record high', 'stimulus', 'all-time high', 'agreement reached'],
       ccy: 0, fx: { SP500: 0.7, NASDAQ: 0.7, GOLD: -0.4, USDJPY: 0.4, BTC: 0.5, YIELDS: 0.3 },
-      what: 'Easing tension or supportive policy lifts confidence.',
-      why: { SP500: 'Investors add risk.', NASDAQ: 'High-beta stocks lead rallies.', GOLD: 'Safe-haven demand unwinds.', USDJPY: 'Haven yen is sold.', BTC: 'Risk appetite returns.', YIELDS: 'Money leaves safe government bonds.' } },
+      what: 'Easing tension or supportive policy may lift risk appetite.',
+      why: { SP500: 'Investors may add risk.', NASDAQ: 'High-beta stocks often lead rallies.', GOLD: 'Safe-haven demand may unwind.', USDJPY: 'Haven demand for the yen may ease.', BTC: 'Risk appetite may return.', YIELDS: 'Money may leave safe government bonds.' } },
     { id: 'tariff', label: 'Trade friction', kw: ['tariff', 'trade war', 'export control', 'import dut', 'trade barrier', 'retaliat'],
       ccy: 0, fx: { SP500: -0.5, NASDAQ: -0.6, GOLD: 0.5, USDCAD: 0.3 },
       what: 'New or threatened barriers to trade.',
-      why: { SP500: 'Higher import costs squeeze margins and growth.', NASDAQ: 'Tech supply chains and export controls are exposed.', GOLD: 'Hedge against policy uncertainty.', USDCAD: 'Trade-exposed currencies such as the Canadian dollar weaken.' } },
+      why: { SP500: 'Higher import costs can squeeze margins and growth.', NASDAQ: 'Tech supply chains and export controls are exposed.', GOLD: 'Gold is sometimes bought as a hedge against policy uncertainty.', USDCAD: 'Trade-exposed currencies such as the Canadian dollar may weaken.' } },
     { id: 'cryptoup', label: 'Crypto inflows', kw: ['etf inflow', 'inflows', 'approval', 'adoption', 'strategic reserve', 'record inflow', 'buys bitcoin'],
       needTopic: ['crypto'], ccy: 0, fx: { BTC: 1 }, what: 'Fresh money or approval flowing into crypto.', why: { BTC: 'Positive flow and adoption signal.' } },
     { id: 'cryptodn', label: 'Crypto stress', kw: ['hack', ' ban', 'crackdown', 'outflow', 'liquidation', 'exploit', 'collapse', 'lawsuit'],
