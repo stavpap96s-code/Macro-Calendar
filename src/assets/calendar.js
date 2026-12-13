@@ -7,52 +7,271 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   var timeFmt = { hour: '2-digit', minute: '2-digit', hour12: false };
 
-  // ---------- what each release means: [pattern, name, what it measures, why it matters, beat, miss]
+  // ---------- what each release means. Each entry is written for a reader learning macro, and explains the
+  // mechanism, the timing, the usual reaction and its limits. Fields: re (title match), name, publisher, measures,
+  // why, context, above/below (reaction if the result is above or below the forecast; tone=true uses hawkish/dovish
+  // wording), priced (what markets usually expect), watch (what to check next), caveat, takeaway (one-line summary),
+  // sources (publishing bodies). Wording describes typical behaviour, not predictions.
   var GUIDE = [
-    [/non-farm|nfp|employment change|payroll/i, 'Jobs report', 'Net jobs added in the month (US nonfarm payrolls), with revisions to the two previous months.', 'A broad read on the labour market and wage pressure, which feed into inflation expectations. Markets often react more to what the number implies for rate expectations than to the headline itself. Revisions can matter as much as the headline.', 'Above forecast: often lifts the currency and short-term yields as rate-cut expectations are pushed back. Gold and rate-sensitive stocks may soften. The reaction depends on what was already priced in.', 'Below forecast: often weighs on the currency and yields as markets bring rate cuts forward, and gold may firm. A very weak print can also revive recession fears, which can hurt stocks.'],
-    [/unemployment|jobless|claimant|claims/i, 'Unemployment', 'The share of the labour force that is out of work and looking for it, or the weekly count of new claims for unemployment benefits.', 'A rising unemployment rate or a sustained rise in claims is often read as the economy cooling, which can bring rate cuts forward. Weekly claims are noisy, so the four-week average usually tells you more than a single week.', 'Above forecast (a weaker labour market): often read as cooling, so the currency and yields may fall and gold may rise as rate cuts are priced in sooner.', 'Below forecast (a tighter labour market): tends to support the currency and keep rate expectations firmer.'],
-    [/average hourly earnings|wage|earnings/i, 'Wages', 'Average hourly earnings: how fast pay is rising, usually month on month and year on year.', 'Wage growth feeds into services inflation, which central banks find slow to bring down. Strong wage growth can keep rates higher for longer even when payrolls are soft.', 'Above forecast: hotter wage growth tends to lift rate expectations, supporting the currency and yields.', 'Below forecast: softer wage growth can ease inflation worries, with yields and the currency often easing.'],
-    [/\bcpi|consumer price|hicp/i, 'Consumer inflation', 'Prices paid by households. Core excludes food and energy, and the monthly core change is watched most closely.', 'Inflation sets the path of interest rates. Markets react to core readings relative to expectations, and a small surprise can move rate expectations meaningfully.', 'Above forecast: higher inflation tends to push rate expectations up, supporting the currency and yields and weighing on gold and growth stocks.', 'Below forecast: cooler inflation can bring rate cuts forward, with yields and the currency often falling and gold and growth stocks often rising.'],
-    [/\bppi|producer price/i, 'Producer prices', 'Prices received by producers and wholesalers.', 'An early hint of where consumer inflation may go. The effect is usually smaller than for consumer prices, unless the components feed into core measures.', 'Above forecast: a modest hint of firmer consumer inflation ahead; the currency and yields may edge up.', 'Below forecast: a modest hint of easing consumer inflation; the currency and yields may edge down.'],
-    [/\bpce/i, 'PCE inflation', 'The US inflation measure the Federal Reserve targets (core PCE, against a 2 percent reference). Much of it is estimated from CPI and PPI data, so surprises are often smaller than for CPI.', 'It feeds directly into the projections the Federal Reserve publishes, so it shapes expectations for policy.', 'Above forecast: reinforces the case for tighter policy; the dollar and yields may rise and gold may fall.', 'Below forecast: supports the case for easier policy; the dollar and yields may fall and gold may rise.'],
-    [/gdp/i, 'GDP', 'Total output of the economy and how fast it is growing, usually quarter on quarter. The first estimate is often revised, so components such as consumer spending often carry more information than the headline.', 'Shapes recession odds and earnings expectations. It is published with a lag.', 'Above forecast: stronger growth tends to support the currency and stocks, though it can reduce the chance of rate cuts.', 'Below forecast: weaker growth can raise recession worries, with the currency and yields often falling and safe havens rising.'],
-    [/\bpmi|\bism\b/i, 'Business survey (PMI)', 'A survey of purchasing managers. Above 50 means activity is expanding and below 50 means it is contracting. New orders are usually the most closely watched part.', 'A timely read on the economy that often leads official activity data. The prices-paid component can hint at inflation pressure.', 'Above forecast, or moving above 50: tends to support the currency and stocks.', 'Below forecast, or falling below 50: raises slowdown concerns, with the currency often weaker.'],
-    [/retail sales/i, 'Retail sales', 'Monthly sales in shops and online. The headline includes cars and fuel. The control group excludes autos, fuel, building materials and food services, and feeds GDP estimates.', 'Consumer spending is the largest part of the economy, so this is a key growth gauge.', 'Above forecast: supports the currency and consumer-related stocks.', 'Below forecast: raises growth concerns; the currency may weaken.'],
-    [/rate statement|rate decision|cash rate|bank rate|federal funds|refinancing|minimum bid|policy rate|overnight rate|interest rate/i, 'Rate decision', 'The main policy rate set by the central bank.', 'Markets usually expect the decision in advance, so the surprise is in the statement, the vote split, new projections and the press conference. What is signalled for the next few meetings matters more than the decision itself.', 'Hawkish: signals rates staying higher for longer. The currency and yields may rise, while stocks and gold may come under pressure.', 'Dovish: signals cuts ahead. The currency and yields may fall, while stocks and gold may gain support.'],
-    [/fomc|minutes|statement|press conference|monetary policy report|mpc/i, 'Central bank communication', 'Minutes, statements or press conferences that explain policy decisions and show how officials see the outlook.', 'Changes in the balance of risks, or in how data-dependent the bank sounds, can shift rate expectations.', 'Hawkish tone: currency and yields may rise.', 'Dovish tone: currency and yields may fall.'],
-    [/speaks|testifies|speech|remarks|hearing/i, 'Speech', 'A policymaker speaks in public.', 'The chair or governor usually carries more weight than other members. Most individual speeches move markets much less than a formal decision.', 'Hawkish remarks may lift the currency and yields.', 'Dovish remarks may weigh on the currency and yields.'],
-    [/crude|\boil|natural gas|opec/i, 'Energy', 'Weekly oil or gas inventory reports, or producer-group (OPEC) meetings and decisions.', 'Energy prices feed into headline inflation over the following months and move exporter currencies such as the Canadian dollar.', 'A bigger-than-expected draw or tighter supply: tends to lift energy prices.', 'Builds or extra supply: tends to weigh on energy prices.'],
-    [/confidence|sentiment/i, 'Confidence survey', 'How optimistic consumers or businesses feel. Inflation-expectation questions in some surveys can matter more than the headline.', 'Soft data: often moves markets less than hard data, but can hint at spending and hiring plans.', 'Above forecast: a small lift to the currency and risk appetite.', 'Below forecast: a small drag on the currency and sentiment.'],
-    [/trade balance|current account|exports|imports/i, 'Trade', 'Exports minus imports, or the wider current-account balance.', 'Effects on currencies are usually small and often read ambiguously. It matters more for export-driven economies such as China, Japan and Germany.', 'A larger surplus or smaller deficit than expected: may modestly support the currency.', 'A larger deficit or smaller surplus than expected: may modestly weigh on the currency.'],
-    [/housing|home sales|building permits|starts|house price/i, 'Housing', 'Housing starts, building permits, home sales and prices. It shows how mortgage rates are affecting households.', 'Housing is sensitive to rates and an early signal for construction and related spending, but it rarely moves markets much on its own.', 'Above forecast: a small support for growth expectations.', 'Below forecast: a minor drag that can add to slowdown worries.'],
-    [/industrial|manufacturing|factory|durable|production|orders/i, 'Industry', 'Factory output, factory orders and durable goods orders. Core capital-goods orders (excluding defence and aircraft) are usually watched most.', 'A read on the industrial cycle and on business investment plans.', 'Above forecast: a small support for the currency and cyclical stocks.', 'Below forecast: a small drag on cyclical sectors and the currency.'],
-    [/bank holiday|holiday/i, 'Market holiday', 'Markets in this country are closed or thin.', 'Lower liquidity can make moves elsewhere exaggerated.', '—', '—']
+    { re: /non-farm|nfp|employment change|payroll/i, name: 'Jobs report',
+      publisher: 'US Bureau of Labor Statistics (BLS), usually the first Friday of the month.',
+      measures: 'Change in nonfarm payroll employment from the employer survey, plus the unemployment rate from the household survey and revisions to the two previous months.',
+      why: 'Hiring shows how much demand for labour there is, and wage growth shows how much pay pressure there is. Both feed the inflation outlook. The Federal Reserve has a dual mandate of maximum employment and stable prices, so this report is one of the main inputs to rate expectations.',
+      context: 'Read the number against the consensus forecast, not against zero. A gain of 150,000 jobs can be a disappointment in a month when 200,000 was expected. The unemployment rate and average hourly earnings in the same release often matter as much as the headline.',
+      above: 'Stronger hiring tends to lift the dollar and short-term yields as markets trim rate-cut expectations. Equities can go either way: strong growth helps earnings, but higher rates weigh on valuations.',
+      below: 'Weaker hiring tends to pull yields and the dollar lower as markets bring rate cuts forward, and can support gold. A sharp, broad weakening can raise recession fears, which usually hurts stocks.',
+      priced: 'Economists publish consensus forecasts in the days before, and rate futures usually already reflect the expected trend. Markets react to the gap between the actual figure and the consensus.',
+      watch: 'Revisions to the previous two months (a large revision can change the picture more than the headline), average hourly earnings, labour force participation, and the household survey unemployment rate.',
+      caveat: 'The first estimate is revised substantially, and single months are distorted by strikes, weather and seasonal adjustment. Where possible, judge the three-month average.',
+      takeaway: 'The jobs report is judged against expectations and shifts the odds of the next rate move; revisions and wages often matter as much as the headline.',
+      sources: 'BLS Employment Situation report; Federal Reserve statements on its employment and inflation goals.' },
+    { re: /unemployment|jobless|claimant|claims/i, name: 'Unemployment',
+      publisher: 'US Bureau of Labor Statistics for the unemployment rate (released with the jobs report); US Department of Labor for weekly initial jobless claims, published on Thursdays; Eurostat for euro-area unemployment.',
+      measures: 'The unemployment rate is the share of the labour force that is jobless and actively looking for work. Initial jobless claims count new applications for unemployment insurance in the previous week.',
+      why: 'Rising unemployment is the clearest sign that the economy is cooling. Sustained rises have historically come before recessions, which is why markets and central banks watch it closely.',
+      context: 'Weekly claims are noisy, so the four-week average is more informative than any single week. The unemployment rate can also fall because people leave the labour force, so check participation as well.',
+      above: 'A higher unemployment rate or rising claims is usually read as a cooling labour market. Rate-cut expectations rise, so yields and the currency tend to fall, and gold may rise.',
+      below: 'A lower rate or falling claims points to a tight labour market. That tends to support the currency and yields, as markets keep rate expectations firmer.',
+      priced: 'The trend is well telegraphed by consensus and by the jobs report. A single weekly claims print usually moves markets less than a clear change in the four-week trend.',
+      watch: 'Continuing claims, the four-week claims average, labour force participation, and the duration of unemployment.',
+      caveat: 'A rise of a few tenths in the rate can happen without a recession, and the rate can also fall for poor reasons.',
+      takeaway: 'Unemployment is a turning-point indicator: a sustained rise matters far more than one weekly figure.',
+      sources: 'BLS Employment Situation (unemployment rate); US Department of Labor weekly claims release; Eurostat labour market statistics.' },
+    { re: /average hourly earnings|wage|earnings/i, name: 'Wages',
+      publisher: 'US Bureau of Labor Statistics, released with the jobs report (average hourly earnings for private nonfarm workers). The BLS Employment Cost Index is a quarterly, smoother measure.',
+      measures: 'Average hourly earnings of private-sector workers, usually shown as month-on-month and year-on-year change.',
+      why: 'Wage growth is a key input to services inflation, which central banks find hard to bring down once it is established. Firms pass labour costs into prices when they cannot offset them with productivity gains.',
+      context: 'The monthly figure is noisy and affected by the mix of jobs added. Three-month annualised figures and the Employment Cost Index give a steadier picture.',
+      above: 'Faster wage growth raises the risk that inflation stays high, so rate expectations rise and the currency and yields tend to firm.',
+      below: 'Slower wage growth eases inflation worries. That tends to lower yields and the currency, and can support equities that are sensitive to lower rates.',
+      priced: 'Consensus forecasts exist, but the monthly number is volatile, so markets often look through single months unless the trend changes.',
+      watch: 'Three-month annualised wage growth, the Employment Cost Index, and productivity. Wages rising faster than productivity add to cost pressure.',
+      caveat: 'Average hourly earnings can rise simply because lower-paid workers were laid off. That is a composition effect, not a pay rise.',
+      takeaway: 'Wages matter for their trend, because sticky wage growth keeps services inflation higher for longer.',
+      sources: 'BLS Employment Situation (average hourly earnings); BLS Employment Cost Index.' },
+    { re: /\bcpi|consumer price|hicp/i, name: 'Consumer inflation',
+      publisher: 'US Bureau of Labor Statistics (CPI); Eurostat (HICP for the euro area); UK Office for National Statistics (CPI).',
+      measures: 'Change in the prices of a fixed basket of goods and services bought by households. Core CPI excludes food and energy, which are volatile.',
+      why: 'Inflation determines whether central banks can cut rates, and it changes households real incomes. Core measures, especially services excluding housing, are what policymakers watch most closely.',
+      context: 'Headline inflation depends heavily on energy prices, which central banks usually look through. The monthly core reading is the one that shifts policy expectations, and a tenth of a percentage point can matter.',
+      above: 'Hotter-than-expected inflation raises expectations of higher or longer-lasting rates. That tends to lift the currency and yields, and to weigh on gold and on long-duration growth stocks.',
+      below: 'Cooler inflation brings rate cuts forward. Yields and the currency tend to fall, while gold and growth stocks often gain.',
+      priced: 'Core forecasts are widely published, and rate futures move in the hours before the release, so the reaction depends on the surprise in the core reading.',
+      watch: 'Core services excluding housing, shelter costs, and the three-month annualised core rate, which show whether the underlying trend is changing.',
+      caveat: 'One-off items such as airfares and used cars can distort a single month, and seasonal adjustment revisions can change the story.',
+      takeaway: 'The core reading relative to the forecast is what moves rate expectations; the headline is mostly driven by energy.',
+      sources: 'BLS Consumer Price Index; Eurostat HICP; ONS consumer price inflation.' },
+    { re: /\bppi|producer price/i, name: 'Producer prices',
+      publisher: 'US Bureau of Labor Statistics (Producer Price Index).',
+      measures: 'Prices received by domestic producers and wholesalers at different stages of production. The final-demand measure is the headline.',
+      why: 'Producer prices are an early read on the pipeline of cost pressure. Some components feed directly into the consumer spending measures that the Federal Reserve targets.',
+      context: 'The link to consumer prices is looser than for CPI. Trade and energy margins make the headline volatile, so the core final-demand figure is more useful.',
+      above: 'A firmer core reading is a mild hawkish signal, nudging yields and the currency up a little.',
+      below: 'A softer core reading is a mild dovish signal, with small falls in yields and the currency.',
+      priced: 'Markets pay limited attention unless the core figure surprises by a clear margin.',
+      watch: 'Core final-demand producer prices, and trade services margins, which can distort the headline.',
+      caveat: 'The headline swings with energy and can mislead on its own.',
+      takeaway: 'A secondary inflation signal: it matters mainly when the core measure surprises alongside CPI.',
+      sources: 'BLS Producer Price Index.' },
+    { re: /\bpce/i, name: 'PCE inflation',
+      publisher: 'US Bureau of Economic Analysis (BEA), within the personal income and outlays release, usually late in the month.',
+      measures: 'The price index for consumer spending. Core PCE excludes food and energy and is the inflation measure the Federal Reserve uses against its 2 percent objective.',
+      why: 'Core PCE is the official yardstick for the Federal Reserve inflation target, and the projections in its Summary of Economic Projections are framed in PCE terms. Its broader basket can also differ from CPI in tone.',
+      context: 'Most of the monthly PCE figure is estimated from CPI and PPI released earlier, so the surprise element is usually smaller than for CPI. Markets have already priced much of it.',
+      above: 'A firmer core PCE reading reinforces a tighter policy stance. The dollar and yields tend to rise, and gold tends to fall.',
+      below: 'A softer core PCE reading supports easier policy. The dollar and yields tend to fall, and gold tends to firm.',
+      priced: 'Largely known from CPI and PPI before release, so the reaction is usually modest.',
+      watch: 'Core PCE month-on-month and the three-month annualised rate, plus revisions to prior months.',
+      caveat: 'Revisions are common and can change the trend.',
+      takeaway: 'The Federal Reserve official inflation yardstick: usually anticipated, so the surprise is what matters.',
+      sources: 'BEA Personal Income and Outlays; Federal Reserve Summary of Economic Projections.' },
+    { re: /gdp/i, name: 'GDP',
+      publisher: 'US Bureau of Economic Analysis (advance quarterly estimate, then revisions); UK Office for National Statistics; Eurostat for the euro area.',
+      measures: 'Growth in real output, usually quarter on quarter (annualised in the US). The components are consumer spending, business investment, government spending, net trade and inventories.',
+      why: 'GDP is the broadest measure of the economy. It drives earnings expectations, recession odds and the policy outlook.',
+      context: 'The first estimate is often revised, sometimes substantially. Final domestic demand, which strips out inventories and trade, is usually a better guide to underlying momentum.',
+      above: 'Stronger growth supports the currency and equities, but it can also delay rate cuts, which tempers the move in yields.',
+      below: 'Weaker growth raises recession worries. Yields and the currency often fall, while safe havens such as government bonds and gold tend to rise.',
+      priced: 'Forecasters update their estimates through the quarter, and nowcasts such as the Atlanta Fed GDPNow model show a likely outcome before release.',
+      watch: 'Final sales to private domestic purchasers, consumer spending, and revisions to earlier quarters.',
+      caveat: 'Inventory and trade swings can distort the headline, and the first print is only an estimate.',
+      takeaway: 'Growth data is judged on underlying demand rather than the headline alone, and it can take several releases to confirm a turn.',
+      sources: 'BEA GDP release; ONS GDP; Eurostat GDP; Atlanta Fed GDPNow (nowcast).' },
+    { re: /\bpmi|\bism\b/i, name: 'Business survey (PMI)',
+      publisher: 'ISM (US manufacturing and services indexes); S&P Global, with HCOB in the euro area, for purchasing managers surveys; China National Bureau of Statistics publishes an official PMI.',
+      measures: 'A diffusion index from a survey of purchasing managers. Above 50 means more firms report expansion than contraction; below 50 means contraction.',
+      why: 'PMIs are timely and tend to lead official activity data. New orders are the forward-looking part of the survey.',
+      context: 'A diffusion index shows breadth, not size. A reading of 51 means only a slight net expansion, however large the individual changes.',
+      above: 'Expansion signals support the currency and cyclical stocks, and can firm expectations that the economy is holding up.',
+      below: 'A reading below 50 raises slowdown concerns. The currency tends to weaken, and defensive stocks tend to outperform.',
+      priced: 'Consensus forecasts exist, and moves are usually modest unless a reading crosses 50 clearly or diverges sharply from expectations.',
+      watch: 'New orders, employment, and prices paid, which can signal inflation pressure ahead of CPI.',
+      caveat: 'Surveys reflect sentiment, and manufacturing covers a shrinking share of economic activity in many countries.',
+      takeaway: 'A timely early read on activity; the direction and new orders matter more than the exact level.',
+      sources: 'ISM Manufacturing and Services reports; S&P Global PMI releases; China NBS PMI.' },
+    { re: /retail sales/i, name: 'Retail sales',
+      publisher: 'US Census Bureau (advance monthly retail trade report).',
+      measures: 'Sales at retailers and food services. The headline includes cars and fuel. The control group excludes autos, fuel, building materials and food services, and feeds GDP estimates.',
+      why: 'Household spending is the largest part of the US economy, roughly two thirds of output, so retail sales are a direct read on consumer demand.',
+      context: 'Nominal sales include price effects. Read the control group or real sales for underlying volume, and compare with trends in card spending data.',
+      above: 'Stronger spending supports the currency and consumer-related stocks, and can reduce the case for quick rate cuts.',
+      below: 'Weaker spending raises growth concerns, and the currency can weaken as growth expectations are cut.',
+      priced: 'Consensus forecasts are widely published, and card-spending trackers often give a preview, so the surprise matters most.',
+      watch: 'The control group, real sales growth, and revisions to the prior two months.',
+      caveat: 'Price effects, the timing of auto sales and revisions can distort the headline.',
+      takeaway: 'A consumer demand signal: the control group, not the headline, is the better guide to underlying growth.',
+      sources: 'US Census Bureau Advance Monthly Retail Trade report.' },
+    { re: /rate statement|rate decision|cash rate|bank rate|federal funds|refinancing|minimum bid|policy rate|overnight rate|interest rate/i, name: 'Rate decision', tone: true,
+      publisher: 'The relevant central bank: the Federal Reserve (FOMC), the ECB, the Bank of England, the Bank of Japan, the Bank of Canada, the RBA and others.',
+      measures: 'The policy rate decision, together with the statement, any new economic projections (such as the Fed dot plot), the vote split and the press conference.',
+      why: 'The policy rate sets the cost of money across the economy and anchors the path markets expect. Projections and guidance shape the expected path for the next several meetings.',
+      context: 'Most decisions are telegraphed in advance through speeches and rate futures. The surprise usually lies in the guidance, the projections, the vote split or a change in the outlook language.',
+      above: 'Hawkish: signals rates staying higher for longer. The currency and yields tend to rise, while stocks and gold may come under pressure.',
+      below: 'Dovish: signals cuts ahead. The currency and yields tend to fall, while stocks and gold may gain support.',
+      priced: 'Rate futures and overnight index swaps show the probability distribution before the meeting. Markets react to the change from that priced path, not to the level of rates.',
+      watch: 'Changes in the statement wording, the number of dissenting votes, shifts in the dot plot median, and the press conference questions.',
+      caveat: 'An unchanged policy rate can still produce a large move if the expected path changes.',
+      takeaway: 'The decision is usually expected; what moves markets is the change in the expected path shown by the guidance and projections.',
+      sources: 'Central bank policy statements and press conferences; Federal Reserve Summary of Economic Projections; ECB and Bank of England decision releases.' },
+    { re: /fomc|minutes|statement|press conference|monetary policy report|mpc/i, name: 'Central bank communication', tone: true,
+      publisher: 'The central bank itself: FOMC minutes (published three weeks after each meeting), monetary policy reports and statements.',
+      measures: 'Minutes, monetary policy reports and statements that explain the reasoning behind decisions and the balance of risks.',
+      why: 'These documents show how the committee reads the outlook and how it is likely to react to new data, which shapes future decisions.',
+      context: 'Minutes are backward-looking, since they describe a meeting that has already happened. Their value lies in how the tone and wording shift from one meeting to the next.',
+      above: 'A more hawkish tone, such as more members open to hikes or concern about persistent inflation, tends to lift the currency and yields.',
+      below: 'A more dovish tone, such as more members worried about growth or inflation cooling, tends to lower yields and the currency.',
+      priced: 'Most of the content is already known from the decision and the press conference, so the reaction is often modest.',
+      watch: 'Phrases about how many participants saw a risk, and changes in how data-dependent the bank sounds.',
+      caveat: 'The tone of minutes is open to interpretation, and markets can reverse on the next speech.',
+      takeaway: 'Shows how officials reason about the path; the change in tone from the previous document matters more than any single phrase.',
+      sources: 'FOMC minutes; Federal Reserve monetary policy reports; central bank statements and reports.' },
+    { re: /speaks|testifies|speech|remarks|hearing/i, name: 'Speech', tone: true,
+      publisher: 'The policymaker, usually a central bank governor, chair or member.',
+      measures: 'A public speech, testimony or remarks by a central bank policymaker.',
+      why: 'Speeches are a main channel through which central banks signal their thinking between meetings. The chair carries the most weight.',
+      context: 'Prepared speeches are carefully worded. The question-and-answer part is often more informative, and a single remark rarely changes the expected path unless it signals a shift in how the bank reacts to data.',
+      above: 'Hawkish remarks may lift the currency and yields, especially from the chair or a governor who sets the agenda.',
+      below: 'Dovish remarks may weigh on the currency and yields, and support stocks and gold.',
+      priced: 'Markets often expect the message in advance, given recent communication and the pre-meeting quiet period.',
+      watch: 'The question-and-answer session, changes from the previous speech, and whether other policymakers repeat the message.',
+      caveat: 'Individual remarks are often reinterpreted or walked back, so confirm the message at the next policy meeting.',
+      takeaway: 'Speeches matter most when they signal a change in the expected path; the chair matters more than other members.',
+      sources: 'Central bank speech transcripts and testimony.' },
+    { re: /crude|\boil|natural gas|opec/i, name: 'Energy',
+      publisher: 'US Energy Information Administration (EIA) weekly petroleum status report, usually on Wednesdays; OPEC monthly oil market report and ministerial decisions.',
+      measures: 'Weekly changes in US crude, gasoline and distillate inventories; OPEC production decisions and quotas.',
+      why: 'Energy prices feed into headline inflation within months and change the terms of trade between oil exporters and importers. Exporter currencies such as the Canadian dollar and Norwegian krone tend to track oil.',
+      context: 'Weekly inventory data is noisy and seasonal, so a single draw or build rarely changes the trend. Supply decisions and geopolitical disruptions usually matter more over time.',
+      above: 'A tighter-than-expected supply picture, such as a larger draw or a supply cut, tends to lift oil prices and support exporter currencies, while raising inflation expectations.',
+      below: 'A looser picture, such as a build or extra supply, tends to weigh on oil prices and exporter currencies.',
+      priced: 'Oil prices move on expectations of supply and demand, so much of an inventory surprise may already be reflected.',
+      watch: 'OPEC production decisions, refinery utilisation, and geopolitical risks to supply routes.',
+      caveat: 'Oil moves are dominated by expectations and shocks, and weekly stock data is a weak signal on its own.',
+      takeaway: 'Energy data moves inflation expectations and exporter currencies; the supply outlook matters more than a single week.',
+      sources: 'EIA Weekly Petroleum Status Report; OPEC Monthly Oil Market Report.' },
+    { re: /confidence|sentiment/i, name: 'Confidence survey',
+      publisher: 'The Conference Board (US consumer confidence); University of Michigan (consumer sentiment, including inflation expectations); GfK (Germany); European Commission (economic sentiment indicator).',
+      measures: 'Surveyed views on current conditions and expectations for the future. Some surveys also ask about expected inflation.',
+      why: 'Sentiment can lead spending decisions, and inflation expectations matter to central banks because they can influence how prices are set.',
+      context: 'Sentiment often diverges from actual spending, and it can be affected by political views and by the prices people see day to day.',
+      above: 'Better sentiment gives a small lift to the currency and risk appetite. Lower expected inflation in the survey can ease policy worries.',
+      below: 'Weaker sentiment is a small drag on the currency and consumer-related stocks, and higher expected inflation adds to policy concern.',
+      priced: 'Survey consensus is seldom followed closely, so the reaction is usually modest.',
+      watch: 'The expectations components, the one-year and longer-run inflation expectations, and the labour-market questions.',
+      caveat: 'This is soft data: it often moves markets less than hard data and can mislead about actual spending.',
+      takeaway: 'A softer signal that is most useful when inflation expectations move, not just the headline index.',
+      sources: 'The Conference Board consumer confidence; University of Michigan consumer sentiment; European Commission economic sentiment indicator.' },
+    { re: /trade balance|current account|exports|imports/i, name: 'Trade',
+      publisher: 'US Census Bureau and BEA (international trade in goods and services); Eurostat for the euro area; China customs data.',
+      measures: 'Exports minus imports for goods and services, or the wider current-account balance.',
+      why: 'Net trade feeds directly into GDP and reflects competitiveness and demand in other countries.',
+      context: 'Tariffs, and importers front-loading purchases ahead of tariff changes, can distort monthly flows. The effect of a weaker currency on the trade balance is slow and lagged.',
+      above: 'A better-than-expected balance adds a little to growth and can modestly support the currency.',
+      below: 'A worse balance is a small drag on growth and can modestly weigh on the currency.',
+      priced: 'Consensus forecasts are usually close to the outcome, so the reaction is typically small.',
+      watch: 'Trade in goods excluding gold, and trade with major partners, which show where a change is coming from.',
+      caveat: 'Large one-off shipments and tariff timing can swing the figure without changing the underlying trend.',
+      takeaway: 'Usually minor for markets; it matters more for export-driven economies and when tariffs are changing.',
+      sources: 'US Census Bureau and BEA trade release; Eurostat trade statistics.' },
+    { re: /housing|home sales|building permits|starts|house price/i, name: 'Housing',
+      publisher: 'US Census Bureau (housing starts, building permits, new home sales); National Association of Realtors (existing home sales); S&P Dow Jones Indices (Case-Shiller house prices).',
+      measures: 'Activity and prices in the housing market: construction starts and permits, home sales and house price indexes.',
+      why: 'Housing is one of the most rate-sensitive sectors, and it shows how mortgage rates are affecting households and construction.',
+      context: 'Mortgage rates feed through to housing with a lag. Existing home sales can be low when owners with cheap mortgages stay put, so read them with that in mind.',
+      above: 'Stronger housing activity gives a small support to growth expectations and to building-related stocks.',
+      below: 'Weaker housing activity is a minor drag and can add to slowdown worries.',
+      priced: 'Housing data usually moves markets less than other releases, unless it is far from expectations.',
+      watch: 'Building permits, which lead starts, and mortgage rate moves ahead of the next report.',
+      caveat: 'Monthly housing figures are volatile and often revised.',
+      takeaway: 'A rate-sensitive sector that reflects how financial conditions are biting; rarely a major market mover on its own.',
+      sources: 'US Census Bureau new residential construction and new home sales; National Association of Realtors existing home sales; S&P Dow Jones Indices Case-Shiller index.' },
+    { re: /industrial|manufacturing|factory|durable|production|orders/i, name: 'Industry',
+      publisher: 'US Census Bureau (factory orders and durable goods); Federal Reserve Board (industrial production).',
+      measures: 'Factory output and orders. Core capital goods orders, which exclude defence and aircraft, are used as a proxy for business investment.',
+      why: 'Business investment is a key part of the cycle and shows how firms see future demand.',
+      context: 'Aircraft and defence orders are lumpy and can distort the headline, which is why core capital goods are watched.',
+      above: 'Stronger orders give a small support to the currency and cyclical stocks.',
+      below: 'Weaker orders are a small drag on cyclical sectors and on the currency.',
+      priced: 'Usually a modest market impact unless the core orders measure moves sharply.',
+      watch: 'Core capital goods orders and shipments, which feed into GDP.',
+      caveat: 'Single-month orders are volatile and often revised.',
+      takeaway: 'A business-investment signal; core capital goods matter more than the headline total.',
+      sources: 'US Census Bureau manufacturers shipments, inventories and orders; Federal Reserve industrial production.' },
+    { re: /bank holiday|holiday/i, name: 'Market holiday',
+      publisher: 'Exchange and central bank holiday calendars.',
+      measures: 'Markets in this country are closed or trading is thin.',
+      why: 'Holiday closures reduce liquidity, and moves in other markets can look exaggerated when they are thin.',
+      context: 'Check the local exchange calendar before trading.',
+      above: '—', below: '—', priced: '—', watch: '—', caveat: '—',
+      takeaway: 'Thin liquidity: moves elsewhere can look exaggerated.',
+      sources: 'Exchange holiday calendars.' }
   ];
+  var FALLBACK = { name: 'Release', publisher: 'The statistics agency or institution that publishes the release.',
+    measures: 'A scheduled economic release.',
+    why: 'Results far from the consensus can move the related currency and rate expectations.',
+    context: 'Look up the publishing agency and its methodology notes to see what the number measures.',
+    above: 'Above forecast: whether that is good or bad depends on what the release measures; check the context.',
+    below: 'Below forecast: whether that is good or bad depends on what the release measures; check the context.',
+    priced: 'Consensus forecasts usually exist; the reaction depends on the gap between the result and them.',
+    watch: 'Revisions and the detail behind the headline.',
+    caveat: 'Without a known release type, the reading is generic.',
+    takeaway: 'A scheduled release: judge it against the consensus rather than in isolation.',
+    sources: 'The publishing agency.' };
   var MOVES = { USD: 'the US dollar, US Treasury yields, gold and US stock indices', EUR: 'the euro (EUR/USD) and German bond yields', GBP: 'the pound and UK gilts', JPY: 'the yen (USD/JPY) and Japanese government bonds', CAD: 'the Canadian dollar and oil-linked assets', AUD: 'the Australian dollar and commodities', NZD: 'the New Zealand dollar', CHF: 'the Swiss franc', CNY: 'Chinese assets, commodities and the Australian dollar', All: 'markets broadly' };
   var NAMES = { USD: 'United States', EUR: 'Eurozone', GBP: 'United Kingdom', JPY: 'Japan', CAD: 'Canada', AUD: 'Australia', NZD: 'New Zealand', CHF: 'Switzerland', CNY: 'China', All: 'Global' };
 
-  function guide(e) { return GUIDE.filter(function (g) { return g[0].test(e.title); })[0] || [null, 'Release', 'A scheduled economic release.', 'A result far from the forecast tends to move ' + (MOVES[e.country] || 'the related currency') + '.', 'Above the forecast: may support the currency.', 'Below the forecast: may weigh on the currency.']; }
+  function guide(e) { return GUIDE.filter(function (g) { return g.re.test(e.title); })[0] || FALLBACK; }
   function unitOf(s) { var m = /[kmbt%]/i.exec(s || ''); return m ? m[0].toUpperCase() : ''; }
   function num(s) { if (!s) return null; var m = /([+-]?\d+(?:\.\d+)?)\s*([kmbt%]?)/i.exec(s); if (!m) return null; var v = parseFloat(m[1]), u = m[2].toUpperCase(); return v * (u === 'K' ? 1e3 : u === 'M' ? 1e6 : u === 'B' ? 1e9 : u === 'T' ? 1e12 : 1); }
+  function section(title, body) { return body && body !== '—' ? '<h4>' + title + '</h4><p>' + body + '</p>' : ''; }
   function details(e) {
     var g = guide(e), now = Date.now();
-    var h = '<div class="d-top"><span class="d-ccy">' + esc(e.country) + '</span><span class="cx-tag imp' + (e.impact === 'High' ? 3 : e.impact === 'Medium' ? 2 : 1) + '">' + esc(e.impact) + ' impact</span><span class="cx-tag">' + g[1] + '</span></div>';
+    var h = '<div class="d-top"><span class="d-ccy">' + esc(e.country) + '</span><span class="cx-tag imp' + (e.impact === 'High' ? 3 : e.impact === 'Medium' ? 2 : 1) + '">' + esc(e.impact) + ' impact</span><span class="cx-tag">' + esc(g.name) + '</span></div>';
     h += '<h3 class="d-title">' + esc(e.title) + '</h3>';
     h += '<p class="d-when">' + new Date(e.t).toLocaleString([], { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', hour12: false }) + ' · ' + (e.t > now ? fmtIn(e.t - now) : 'already released') + ' · ' + (NAMES[e.country] || esc(e.country)) + '</p>';
+    h += '<p class="d-take"><b>Takeaway:</b> ' + g.takeaway + '</p>';
     if (e.forecast || e.previous) {
-      var f = num(e.forecast), p = num(e.previous);
-      h += '<div class="d-nums"><div><span>Forecast</span><b>' + esc(e.forecast || '–') + '</b></div><div><span>Previous</span><b>' + esc(e.previous || '–') + '</b></div><div><span>Expected change</span><b>' + (f != null && p != null && unitOf(e.forecast) === unitOf(e.previous) ? (f > p ? '▲ higher' : f < p ? '▼ lower' : '= same') : '–') + '</b></div></div>';
+      var f = num(e.forecast), p = num(e.previous), sameUnit = unitOf(e.forecast) === unitOf(e.previous);
+      h += '<div class="d-nums"><div><span>Forecast</span><b>' + esc(e.forecast || '–') + '</b></div><div><span>Previous</span><b>' + esc(e.previous || '–') + '</b></div><div><span>Expected change</span><b>' + (f != null && p != null && sameUnit ? (f > p ? '▲ higher' : f < p ? '▼ lower' : '= same') : '–') + '</b></div></div>';
     }
-    h += '<h4>What it measures</h4><p>' + g[2] + '</p>';
-    h += '<h4>Why it matters</h4><p>' + g[3] + '</p>';
-    h += '<h4>Mainly moves</h4><p>' + (MOVES[e.country] || 'the related currency') + '.</p>';
-    var tone = /Speech|communication|Rate decision/.test(g[1]);
-    if (g[4] !== '—') h += '<h4>' + (tone ? 'If the tone is hawkish' : 'If it comes in above the forecast') + '</h4><p>' + g[4] + '</p><h4>' + (tone ? 'If the tone is dovish' : 'If it comes in below the forecast') + '</h4><p>' + g[5] + '</p>';
-    h += newsFor(e, g[1]);
+    h += section('What it measures', g.measures);
+    h += section('Who publishes it', g.publisher);
+    h += section('Why it matters', g.why);
+    h += section('Reading the number', g.context);
+    if (g.above !== '—') {
+      h += section(g.tone ? 'If the tone is hawkish' : 'If it comes in above the forecast', g.above);
+      h += section(g.tone ? 'If the tone is dovish' : 'If it comes in below the forecast', g.below);
+    }
+    h += section('Mainly moves', (MOVES[e.country] || 'the related currency') + '.');
+    h += section('What is usually priced in', g.priced);
+    h += section('What to check next', g.watch);
+    h += section('Caveats', g.caveat);
+    h += section('Sources', g.sources);
+    h += newsFor(e, g.name);
     var same = cal.filter(function (o) { return o !== e && o.country === e.country && o.t > now && o.impact !== 'Holiday'; }).slice(0, 3);
     if (same.length) h += '<h4>Next ' + esc(e.country) + ' releases</h4><ul class="cx-ev">' + same.map(function (o) { return '<li><span class="mono">' + new Date(o.t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + '</span> ' + esc(o.title) + ' <em>' + o.impact + '</em></li>'; }).join('') + '</ul>';
     h += '<p class="d-actions"><button class="t-btn" type="button" data-ics="' + cal.indexOf(e) + '">Add to my calendar</button></p>';
-    h += '<p class="t-fine">' + (e.t <= now ? 'This saved calendar has no actual figure; check the news wire for the result. ' : '') + 'Typical market mechanisms, not a prediction. Not investment advice.</p>';
+    h += '<p class="t-fine">' + (e.t <= now ? 'This saved calendar has no actual figure; check the news wire for the result. ' : '') + 'Explanations describe typical market mechanisms and how to read the release, not predictions. Information only, not investment advice.</p>';
     return h;
   }
 
@@ -91,7 +310,7 @@
     list.forEach(function (e) {
       lines.push('BEGIN:VEVENT', 'UID:' + e.t + '-' + e.country + '-' + e.title.replace(/[^A-Za-z0-9]/g, '') + '@tidewire', 'DTSTAMP:' + icsTime(Date.now()), 'DTSTART:' + icsTime(e.t), 'DURATION:PT15M',
         'SUMMARY:' + icsText('[' + e.country + '] ' + e.title + ' (' + e.impact + ' impact)'),
-        'DESCRIPTION:' + icsText('Forecast: ' + (e.forecast || '–') + '\nPrevious: ' + (e.previous || '–') + '\n' + guide(e)[2]),
+        'DESCRIPTION:' + icsText('Forecast: ' + (e.forecast || '–') + '\nPrevious: ' + (e.previous || '–') + '\n' + guide(e).measures),
         'BEGIN:VALARM', 'TRIGGER:-PT10M', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(e.country + ' ' + e.title + ' in 10 minutes'), 'END:VALARM', 'END:VEVENT');
     });
     lines.push('END:VCALENDAR');

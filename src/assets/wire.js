@@ -224,6 +224,12 @@
     var tags = n.sigs.map(function (s) { return '<span class="cx-tag sig">' + s.label + '</span>'; }).concat(n.topics.map(function (x) { return '<span class="cx-tag">' + TOPIC[x].name + '</span>'; }), n.regions.map(function (r) { return '<span class="cx-tag">' + REGION[r].name + '</span>'; }));
     tags.push('<span class="cx-tag imp' + n.impact + '">' + ['', 'Low', 'Medium', 'High'][n.impact] + ' impact</span>');
     h += '<div class="cx-tags">' + tags.join('') + '</div>';
+    // 0. one-line takeaway for a reader who wants the outcome first
+    h += '<p class="d-take"><b>Takeaway:</b> ' + (n.sigs.length
+      ? n.sigs.map(function (s) { return s.label.toLowerCase(); }).join(' and ') + ' signal' + (n.sigs.length > 1 ? 's' : '') +
+        (n.topics.length ? ' on ' + n.topics.map(function (x) { return TOPIC[x].name.toLowerCase(); }).join(', ') : '') +
+        '. One headline is weak evidence: confirm it against related coverage and the next release before acting on it.'
+      : 'no clear directional signal, so treat it as background news until related coverage or a release confirms a theme.') + '</p>';
     // 1. what happened
     h += '<h4>What it means</h4><p>' + (n.sigs.length ? n.sigs.map(function (s) { return s.what; }).join(' ') : 'No clear directional signal in the wording. Treat it as background unless related coverage or the next data release confirms a theme.') +
       (n.mixed ? ' <b>Mixed wording:</b> the headline contains both hawkish and dovish language, so the net read is unclear — check the article.' : '') + '</p>';
