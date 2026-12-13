@@ -230,37 +230,38 @@
         (n.topics.length ? ' on ' + n.topics.map(function (x) { return TOPIC[x].name.toLowerCase(); }).join(', ') : '') +
         '. One headline is weak evidence: confirm it against related coverage and the next release before acting on it.'
       : 'no clear directional signal, so treat it as background news until related coverage or a release confirms a theme.') + '</p>';
-    // 1. what happened
-    h += '<h4>What it means</h4><p>' + (n.sigs.length ? n.sigs.map(function (s) { return s.what; }).join(' ') : 'No clear directional signal in the wording. Treat it as background unless related coverage or the next data release confirms a theme.') +
-      (n.mixed ? ' <b>Mixed wording:</b> the headline contains both hawkish and dovish language, so the net read is unclear — check the article.' : '') + '</p>';
-    // 2. transmission
-    var why = n.topics.slice(0, 2).map(function (x) { return TOPIC[x].ctx; }).concat(n.regions.slice(0, 1).map(function (r) { return REGION[r].ctx; }));
-    if (why.length) h += '<h4>Why it matters</h4><p>' + why.join(' ') + '</p>';
-    // 3. asset by asset
-    var assets = Object.keys(n.lean).sort(function (a, b) { return Math.abs(n.lean[b]) - Math.abs(n.lean[a]); });
-    if (assets.length) {
-      h += '<h4>Usual market reaction</h4><ul class="cx-rx">' + assets.map(function (a) {
-        var v = n.lean[a], reasons = [];
-        n.parts.forEach(function (p) { if (p.a === a && p.why && Math.sign(p.v) === Math.sign(v) && reasons.indexOf(p.why) < 0) reasons.push(p.why); });
-        var strength = Math.abs(v) >= 1 ? 'strong' : Math.abs(v) >= 0.6 ? 'moderate' : 'mild';
-        return '<li><span class="ln ' + (v > 0 ? 'up' : 'dn') + '">' + ANAME[a] + (v > 0 ? ' ↑' : ' ↓') + '</span><span><b>' + strength + '</b> · ' + esc(reasons.join(' ')) + '</span></li>';
-      }).join('') + '</ul>';
-    }
-    // 4. surprise
-    h += '<h4>Surprise check</h4><p>' + (n.surprise === 'yes' ? '<b>Looks like a surprise</b> versus expectations. Unexpected outcomes move prices more and for longer than expected ones; the first move often extends if follow-up data agrees.' :
-      n.surprise === 'priced' ? '<b>Largely expected.</b> When an outcome is already priced, the reaction comes from the details (guidance, revisions, vote split) rather than the headline itself.' :
-      'The headline does not say how it compares with expectations. Check the forecast in the calendar or the article before assuming a surprise.') + '</p>';
+    // 1. what happened: the publisher's own summary where the feed gives one, plus the surprise read
+    var happened = [];
+    if (n.desc) happened.push(esc(n.desc));
+    if (n.surprise === 'yes') happened.push('<b>Looks like a surprise</b> versus expectations. Unexpected outcomes move prices more and for longer than expected ones.');
+    else if (n.surprise === 'priced') happened.push('<b>Largely expected.</b> The reaction usually comes from the details (guidance, revisions, vote split) rather than the headline.');
     var figs = figures(n.title);
-    if (figs.length) h += '<h4>Figures in the headline</h4><p>' + figs.join(' ') + '</p>';
-    // 5. next scheduled confirmation
+    if (figs.length) happened.push(figs.join(' '));
+    if (happened.length) h += '<h4>What happened</h4><p>' + happened.join(' ') + '</p>';
+    // 2. why it matters: the reading, the market mechanism, then how each asset is usually affected
+    var means = n.sigs.length ? n.sigs.map(function (s) { return s.what; }).join(' ') + (n.mixed ? ' <b>Mixed wording:</b> the headline contains both hawkish and dovish language, so the net read is unclear; check the article.' : '') : '';
+    var why = n.topics.slice(0, 2).map(function (x) { return TOPIC[x].ctx; }).concat(n.regions.slice(0, 1).map(function (r) { return REGION[r].ctx; }));
+    var assets = Object.keys(n.lean).sort(function (a, b) { return Math.abs(n.lean[b]) - Math.abs(n.lean[a]); });
+    if (means || why.length || assets.length) {
+      h += '<h4>Why it matters</h4>';
+      if (means) h += '<p>' + means + '</p>';
+      if (why.length) h += '<p>' + why.join(' ') + '</p>';
+      if (assets.length) {
+        h += '<p><b>Usual market reaction</b></p><ul class="cx-rx">' + assets.map(function (a) {
+          var v = n.lean[a], reasons = [];
+          n.parts.forEach(function (p) { if (p.a === a && p.why && Math.sign(p.v) === Math.sign(v) && reasons.indexOf(p.why) < 0) reasons.push(p.why); });
+          var strength = Math.abs(v) >= 1 ? 'strong' : Math.abs(v) >= 0.6 ? 'moderate' : 'mild';
+          return '<li><span class="ln ' + (v > 0 ? 'up' : 'dn') + '">' + ANAME[a] + (v > 0 ? ' ↑' : ' ↓') + '</span><span><b>' + strength + '</b> · ' + esc(reasons.join(' ')) + '</span></li>';
+        }).join('') + '</ul>';
+      }
+    }
+    // 3. what to watch: only releases this story relates to
     var nx = nextEvents(n.regions, n.topics, 3);
-    h += '<h4>What to watch next</h4>' + (nx.length ? '<ul class="cx-ev">' + nx.map(evLine).join('') + '</ul>' : '<p>No related release scheduled in this week\'s calendar.</p>');
-    // 6. corroboration
+    if (nx.length) h += '<h4>What to watch next</h4><ul class="cx-ev">' + nx.map(evLine).join('') + '</ul>';
+    // 4. related coverage: only when other outlets carry the story
     var rel = related(n, 4);
-    h += '<h4>Related coverage · ' + (rel.length ? rel.length + ' other headline' + (rel.length > 1 ? 's' : '') : 'none yet') + '</h4>' +
-      (rel.length ? '<ul class="cx-rel">' + rel.map(function (o) { return '<li>' + (o.url ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener">' + esc(o.title) + '</a>' : esc(o.title)) + ' <em>' + esc(o.src || '') + ' · ' + ago(o.t) + '</em></li>'; }).join('') + '</ul>' :
-        '<p>Only one outlet so far — single-source headlines are more often revised or reversed.</p>');
-    h += '<p class="t-fine">Read from the headline only, using standard market mechanisms; actual moves depend on positioning and what was already priced. Not investment advice.' + (n.url ? ' <a href="' + esc(n.url) + '" target="_blank" rel="noopener">Read the full article ↗</a>' : '') + '</p>';
+    if (rel.length) h += '<h4>Related coverage · ' + rel.length + ' other headline' + (rel.length > 1 ? 's' : '') + '</h4><ul class="cx-rel">' + rel.map(function (o) { return '<li>' + (o.url ? '<a href="' + esc(o.url) + '" target="_blank" rel="noopener">' + esc(o.title) + '</a>' : esc(o.title)) + ' <em>' + esc(o.src || '') + ' · ' + ago(o.t) + '</em></li>'; }).join('') + '</ul>';
+    h += '<p class="t-fine">' + (rel.length ? '' : 'Only one outlet so far: single-source headlines are more often revised or reversed. ') + 'Read from the headline and the publisher\'s summary where one is shown, using standard market mechanisms; actual moves depend on positioning and what was already priced. Not investment advice.' + (n.url ? ' <a href="' + esc(n.url) + '" target="_blank" rel="noopener">Read the full article ↗</a>' : '') + '</p>';
     return h;
   }
 

@@ -40,6 +40,11 @@
   function safeUrl(u) {
     try { var p = new URL(String(u || '')); return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : ''; } catch (e) { return ''; }
   }
+  // Plain text from a feed summary: tags and entities removed, cut at a word boundary.
+  function plainText(raw, max) {
+    var t = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&rsquo;|&lsquo;/g, "'").replace(/\s+/g, ' ').trim();
+    return t.length > max ? t.slice(0, max).replace(/\s+\S*$/, '') + '…' : t;
+  }
   function withTimeout(ms) { var c = window.AbortController ? new AbortController() : null; if (c) setTimeout(function () { c.abort(); }, ms); return c ? { signal: c.signal } : {}; }
   function fetchBackup() {
     var cutoff = Date.now() - 5 * 24 * 3600000; // official feeds publish less often, especially at weekends
@@ -49,7 +54,7 @@
         .then(function (d) {
           return (d.items || []).map(function (it) {
             var t = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
-            return { title: String(it.title || '').replace(/\s+/g, ' ').trim(), url: safeUrl(it.link), src: f[1], t: isNaN(t) ? Date.now() : t };
+            return { title: String(it.title || '').replace(/\s+/g, ' ').trim(), desc: plainText(it.description, 280), url: safeUrl(it.link), src: f[1], t: isNaN(t) ? Date.now() : t };
           }).filter(function (n) { return n.title.length >= 20 && n.t > cutoff; });
         }).catch(function () { return []; });
     })).then(function (lists) {
