@@ -67,14 +67,20 @@ def render(text):
 
 def refresh_calendar():
     """Fetch this week's economic calendar (free public feed) into the saved copy; keep the old copy if offline."""
-    import urllib.request
+    import json, urllib.request
     dst = os.path.join(SRC, 'assets', 'calendar-week.json')
     try:
         req = urllib.request.Request('https://nfs.faireconomy.media/ff_calendar_thisweek.json', headers={'User-Agent': 'Mozilla/5.0'})
         data = urllib.request.urlopen(req, timeout=15).read()
-        if data.strip().startswith(b'['):
+        events = json.loads(data.decode('utf-8'))
+        # only save a feed that really is a list of releases; otherwise keep the saved copy
+        valid = isinstance(events, list) and len(events) > 0 and all(
+            isinstance(e, dict) and all(k in e for k in ('date', 'title', 'country', 'impact')) for e in events)
+        if valid:
             open(dst, 'wb').write(data)
             print('Calendar refreshed')
+        else:
+            print('Calendar not refreshed (unexpected format); using saved copy')
     except Exception as e:
         print('Calendar not refreshed (using saved copy):', e)
 

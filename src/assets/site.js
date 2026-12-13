@@ -36,6 +36,10 @@
     ['https://www.bls.gov/feed/bls_latest.rss', 'bls.gov'],
     ['https://www.fxstreet.com/rss/news', 'fxstreet.com']
   ];
+  // Only absolute web links are kept; anything else (javascript:, data:, relative paths) becomes '' and is shown as plain text.
+  function safeUrl(u) {
+    try { var p = new URL(String(u || '')); return p.protocol === 'https:' || p.protocol === 'http:' ? p.href : ''; } catch (e) { return ''; }
+  }
   function withTimeout(ms) { var c = window.AbortController ? new AbortController() : null; if (c) setTimeout(function () { c.abort(); }, ms); return c ? { signal: c.signal } : {}; }
   function fetchBackup() {
     var cutoff = Date.now() - 5 * 24 * 3600000; // official feeds publish less often, especially at weekends
@@ -45,7 +49,7 @@
         .then(function (d) {
           return (d.items || []).map(function (it) {
             var t = Date.parse(String(it.pubDate || '').replace(' ', 'T') + 'Z');
-            return { title: String(it.title || '').replace(/\s+/g, ' ').trim(), url: it.link, src: f[1], t: isNaN(t) ? Date.now() : t };
+            return { title: String(it.title || '').replace(/\s+/g, ' ').trim(), url: safeUrl(it.link), src: f[1], t: isNaN(t) ? Date.now() : t };
           }).filter(function (n) { return n.title.length >= 20 && n.t > cutoff; });
         }).catch(function () { return []; });
     })).then(function (lists) {
@@ -73,7 +77,7 @@
         if (title.length < 25) return;
         var key = title.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60); if (seen[key]) return; seen[key] = 1;
         var s = a.seendate || '';
-        items.push({ title: title, url: a.url, src: a.domain, t: Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13), +s.slice(13, 15)) });
+        items.push({ title: title, url: safeUrl(a.url), src: a.domain, t: Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6, 8), +s.slice(9, 11), +s.slice(11, 13), +s.slice(13, 15)) });
       });
       if (!items.length) throw new Error('empty');
       return save(items, 'GDELT news index');

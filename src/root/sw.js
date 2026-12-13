@@ -5,7 +5,10 @@ var BASE = '__BASE__';
 var START = [BASE, BASE + 'wire/', BASE + 'assets/calendar-week.json', BASE + 'assets/favicon.svg', BASE + 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(START); }).then(function () { return self.skipWaiting(); }));
+  // Each file is cached on its own, so one missing file cannot stop the worker from installing.
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.all(START.map(function (u) { return c.add(u).catch(function () {}); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (keys) {
